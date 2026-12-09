@@ -15,4 +15,4 @@ Notes:
 - The C5's Wi-Fi station MAC is its base MAC; use it for a DHCP reservation.
 
 Related boards (separate repositories): ESP32-C6 boards running `c6-thread-extender` (Matter-over-Thread router)
-and `c6-test-light` (Matter RGB light).
+and `c6-rgb-light` (Matter RGB light).

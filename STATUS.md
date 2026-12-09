@@ -46,5 +46,5 @@ router's own Wi-Fi traffic is a few kbit/s, so this matters only if the C5 is gi
 
 | Repo | Build |
 | --- | --- |
-| `c6-thread-extender` | Matter-over-Thread FTD router (ESP32-C6) that extends the Thread network's coverage |
-| `c6-test-light` | Matter-over-Thread RGB light (ESP32-C6) used as a test device |
+| [`c6-thread-extender`](https://github.com/l0cut15/c6-thread-extender) | Matter-over-Thread FTD router (ESP32-C6) that extends the Thread network's coverage |
+| [`c6-rgb-light`](https://github.com/l0cut15/c6-rgb-light) | Matter-over-Thread RGB light (ESP32-C6), handy for checking the network |

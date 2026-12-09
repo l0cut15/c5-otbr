@@ -16,7 +16,7 @@ Target topology:
 - **Home Assistant:** treats the Apple network as its preferred network and holds a copy of the dataset, synced from the iOS companion app.
 - **ESP32-C5 border router (this spec):** a second border router and router on the Apple dataset, with its backhaul on 5 GHz Wi-Fi and Thread on its own native 802.15.4 radio.
 - **ESP32-C6 FTD routers (separate build, see Build, flash and configuration):** mains-powered routers placed so the two floors always form one partition.
-- **Test light (separate build, `c6-test-light`):** an ESP32-C6 Super Mini running esp-matter's colour light on HomeThread, paired in Apple Home and shared to HA. It is the device used to check the network by hand.
+- **RGB light (separate build, `c6-rgb-light`):** an ESP32-C6 Super Mini running esp-matter's colour light on HomeThread, paired in Apple Home and shared to HA. It is the device used to check the network by hand.
 
 No other Thread network exists in the house, on the bench or anywhere else.
 
@@ -278,7 +278,7 @@ Checked by hand once the C5 is on HomeThread. There is no automated test suite.
 2. Thread: `GET /node/state` returns `router` or `leader` within 5 minutes, and `GET /node/ext-panid` is HomeThread's (`<ext-panid>`).
 3. Discovery: `avahi-browse -rt _meshcop._udp` shows `c5-otbr` alongside the Apple border router, with the same extended PAN ID.
 4. HA: after adding the OTBR integration, the Thread panel lists the C5 under HomeThread, not as a network of its own.
-5. The test light switches and changes colour from both Apple Home and HA, and existing Matter devices keep working.
+5. The RGB light switches and changes colour from both Apple Home and HA, and existing Matter devices keep working.
 
 ## Safety rules
 

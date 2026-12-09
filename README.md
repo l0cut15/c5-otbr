@@ -14,8 +14,9 @@ Apple border router.
 | [`HARDWARE.md`](HARDWARE.md) | Boards, serial paths, MACs |
 | [`STATUS.md`](STATUS.md) | What was verified, known limitations and design decisions |
 
-Related builds (separate repositories): `c6-thread-extender`, a Matter-over-Thread router (ESP32-C6) that extends
-the Thread network's coverage, and `c6-test-light`, a Matter RGB light used as a test device.
+Related builds: [`c6-thread-extender`](https://github.com/l0cut15/c6-thread-extender), a Matter-over-Thread router
+(ESP32-C6) that extends the Thread network's coverage, and [`c6-rgb-light`](https://github.com/l0cut15/c6-rgb-light),
+a Matter RGB light that is handy for checking the network.
 
 ## What the firmware does
 
@@ -148,7 +149,7 @@ Thread panel should list `c5-otbr` under HomeThread. HomeThread stays the prefer
 1. `curl -s http://<c5 address>/node/state` returns `router` or `leader`.
 2. `avahi-browse -rt _meshcop._udp` shows `c5-otbr` and the Apple border router, both `nn=HomeThread`.
 3. HA's Thread panel lists `c5-otbr` under HomeThread.
-4. A Thread device, such as the test light, works from both Apple Home and HA.
+4. A Thread device, such as the RGB light, works from both Apple Home and HA.
 
 ## Operating rules
 
