@@ -65,8 +65,8 @@ then commit the new `dependencies.lock` together with the change.
 
 ## What you need
 
-- A Linux computer (Ubuntu/Debian or Arch tested) with about **5 GB** free disk space and an internet connection
-  for the first build.
+- A Linux computer with about **7 GB** free disk space and an internet connection for the first build. Tested
+  on Ubuntu 24.04 and Arch Linux; other Debian-based distributions should work with the same packages.
 - ESP32-C5-DevKitC-1 (ESP32-C5HF4, 4 MB flash), connected through its UART (CH340) USB port.
 - A 5 GHz SSID on the same IPv6-capable LAN segment as the Apple border router and Home Assistant.
 - Home Assistant with the Thread integration and the Apple network's credentials synced from the iOS companion
@@ -131,8 +131,8 @@ scripts/idf.sh install
 ```
 
 This runs ESP-IDF's own installer (`esp-idf/install.sh esp32c5`). It downloads the RISC-V compiler toolchain and
-related tools to `~/.espressif/` (about 1.5 GB) and creates ESP-IDF's Python environment there. It takes about
-5-10 minutes, and you only run it once per ESP-IDF version.
+related tools to `~/.espressif/` (about 3.5 GB) and creates ESP-IDF's Python environment there. You only run it
+once per ESP-IDF version.
 
 **Why a wrapper script:** ESP-IDF normally asks you to run `. ./esp-idf/export.sh` in every shell before `idf.py`.
 `scripts/idf.sh` does that for you in a clean environment (`env -i`, Python 3.12, this repo's ESP-IDF only), so
@@ -159,8 +159,11 @@ cp .env.example .env        # fill in; .env is git-ignored and must never be com
 
 ## 2. Build and flash
 
-`scripts/idf.sh` runs `idf.py` on `br/` with this repo's ESP-IDF (see step 1). The first build
-takes a few minutes; later builds are incremental.
+`scripts/idf.sh` runs `idf.py` on `br/` with this repo's ESP-IDF (see step 1). Later builds are incremental.
+
+How long the first run takes depends mostly on your internet connection. A clean Ubuntu 24.04 machine (32 cores,
+fast connection) took about 5 minutes from a bare system to a finished build: packages under 1 minute, clone
+2.5 minutes, `install` 1 minute, build under 1 minute. The build leaves about 0.9 GB in `br/build/`.
 
 ```bash
 scripts/idf.sh set-target esp32c5 build
