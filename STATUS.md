@@ -39,6 +39,10 @@ router's own Wi-Fi traffic is a few kbit/s, so this matters only if the C5 is gi
   full C5 support.
 - **5 GHz-only Wi-Fi, power save off:** keeps Wi-Fi off the 2.4 GHz band and keeps multicast (RA, mDNS) reliable.
 - **4 MB flash layout** (ESP32-C5HF4): esp-thread-br's 4 MB partition table without the RCP firmware partition.
+- **Optional new-network flow (2026-12-10):** `tools/adopt.py --new-network` generates a complete dataset on the build
+  host so the C5 can lead its own network; the firmware is unchanged and still never generates one. Tested against a
+  simulated border router (generation, guards, save file, byte-identical read-back) and with a read-only dry run
+  against the deployed C5, which correctly refused to leave the Apple network without `--replace`.
 - **No automated test suite** in the final repo: deployment is checked by hand with the checklist in `README.md`.
 - **Python 3.12** for host tools and builds.
 

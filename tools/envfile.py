@@ -14,7 +14,7 @@ SECRET_KEYS = {"HA_TOKEN", "UNIFI_API_KEY", "UNIFI_PASSWORD", "WIFI_PSK"}
 
 
 def load(path: Path | None = None) -> dict[str, str]:
-    """Parse KEY=VALUE lines. The real environment overrides the file (so ALLOW_LIVE_DATASET=1 can be set per run)."""
+    """Parse KEY=VALUE lines. The real environment overrides the file (so ALLOW_LIVE_DATASET=1 or ALLOW_NEW_NETWORK=1 can be set per run)."""
     env: dict[str, str] = {}
     p = path or ROOT / ".env"
     if p.exists():
@@ -30,7 +30,7 @@ def load(path: Path | None = None) -> dict[str, str]:
     for k in list(env):
         if k in os.environ:
             env[k] = os.environ[k]
-    for k in ("ALLOW_LIVE_DATASET",):
+    for k in ("ALLOW_LIVE_DATASET", "ALLOW_NEW_NETWORK"):
         if k in os.environ:
             env[k] = os.environ[k]
     return env

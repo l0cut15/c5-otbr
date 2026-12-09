@@ -174,6 +174,27 @@ Enforcement in the firmware:
 
 The console path is equivalent and used when REST is unreachable: `dataset set active <hex>`, `ifconfig up`, `thread start`.
 
+### Alternative flow: a new network
+
+> **Added 2026-12-10 (owner).** An optional deployment where the C5 is the border router and leader of its own,
+> separate network, for sites with no Apple Thread network to join.
+
+The firmware does not change and still never generates a dataset. `tools/adopt.py --new-network NAME --channel N
+--save-tlv FILE` generates a complete active dataset on the build host:
+- random network key, PSKc, PAN ID, extended PAN ID and ULA mesh-local prefix (Python `secrets`)
+- the chosen channel, an active timestamp, OpenThread's default security policy and the channel mask for channels 11-26
+
+It saves the dataset to FILE (mode 600, written exclusively) and loads it through the same REST path. With no
+other device on that network, the C5 becomes its leader. Guards:
+- `ALLOW_NEW_NETWORK=1` is required.
+- The save file must not exist.
+- `--replace` is required if the C5 already holds a different network. This protects the Apple network membership.
+- `--tlv-file` with the saved file restores a C5 to the same network.
+
+HA adds such a network when its OTBR integration is pointed at the C5 (HA does not overwrite an existing dataset).
+Making it HA's preferred network is the owner's choice. The Apple-network rules below (no pending datasets or
+channel changes) do not apply to a network the owner created.
+
 ### Persistence and updates
 
 - The active dataset persists in NVS through OpenThread settings and survives power loss. Erasing NVS returns the device to the idle `awaiting dataset` state.
@@ -282,8 +303,8 @@ Checked by hand once the C5 is on HomeThread. There is no automated test suite.
 
 ## Safety rules
 
-- There is one Thread network, HomeThread. Nothing in this project forms another one.
-- The C5 only ever adopts HomeThread's dataset, through `tools/adopt.py`, and only with the owner's go-ahead (`ALLOW_LIVE_DATASET=1`).
+- In this house there is one Thread network, HomeThread. The firmware never generates a network; a new one exists only through the owner-run new-network flow (`ALLOW_NEW_NETWORK=1`).
+- The C5 is given datasets only through `tools/adopt.py`: HomeThread's with `ALLOW_LIVE_DATASET=1`, any other with `ALLOW_NEW_NETWORK=1`, and never over a different network it already holds without `--replace`.
 - Never send a pending dataset, a channel change or a reset to HomeThread, from the C5, a script or HA's OTBR integration.
 - Secrets live only in `.env` (never committed) and NVS. `HA_TOKEN` and `WIFI_PSK` are never printed. Network keys and PSKc are shown only as their first 4 hex characters, and datasets are read only through the masking tools.
 - Home Assistant is reached only through `tools/ha.py`, which is read-only: `thread/list_datasets`, `thread/get_dataset_tlv` and entity states.
