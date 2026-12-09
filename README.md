@@ -63,20 +63,84 @@ Every dependency is pinned, so a fresh clone builds the same firmware:
 To update a dependency, change the submodule commit or run `scripts/idf.sh update-dependencies`. Rebuild, deploy,
 then commit the new `dependencies.lock` together with the change.
 
-## Requirements
+## What you need
 
-- Linux host with `git`, `uv` (for Python 3.12) and `avahi-browse` (optional, for checks).
+- A Linux computer (Ubuntu/Debian or Arch tested) with about **5 GB** free disk space and an internet connection
+  for the first build.
 - ESP32-C5-DevKitC-1 (ESP32-C5HF4, 4 MB flash), connected through its UART (CH340) USB port.
 - A 5 GHz SSID on the same IPv6-capable LAN segment as the Apple border router and Home Assistant.
 - Home Assistant with the Thread integration and the Apple network's credentials synced from the iOS companion
   app (Settings → Companion App → Troubleshooting → Sync Thread credentials).
 
-## 1. Get the source
+## 1. Set up the build host (once)
+
+### System packages
+
+ESP-IDF's build tools need these packages.
+
+Ubuntu / Debian:
 
 ```bash
-git clone --recurse-submodules --shallow-submodules git@github.com:l0cut15/c5-otbr.git
-cd c5-otbr
+sudo apt-get update
+sudo apt-get install -y git wget curl flex bison gperf python3 python3-venv cmake ninja-build ccache \
+    libffi-dev libssl-dev dfu-util libusb-1.0-0 avahi-utils
+```
+
+Arch:
+
+```bash
+sudo pacman -S --needed git wget curl gcc make flex bison gperf python cmake ninja ccache dfu-util libusb avahi
+```
+
+`avahi-utils` / `avahi` are only needed for the discovery check in step 6.
+
+### uv and Python 3.12
+
+The build scripts and host tools use Python 3.12, installed with [uv](https://docs.astral.sh/uv/). It does not
+touch your system Python.
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh     # then open a new shell so ~/.local/bin is on PATH
 uv python install 3.12
+```
+
+### Serial port access
+
+Flashing and the console need access to the USB serial port. Log out and back in afterwards.
+
+```bash
+sudo usermod -aG dialout "$USER"     # Ubuntu / Debian
+sudo usermod -aG uucp "$USER"        # Arch
+```
+
+### Get the source, ESP-IDF included
+
+**ESP-IDF is not installed separately.** This repository pins ESP-IDF v6.0.2, and esp-thread-br, as git
+submodules, so cloning with submodules downloads exactly the right versions into `esp-idf/` and `esp-thread-br/`
+(about 1.5 GB).
+
+```bash
+git clone --recurse-submodules --shallow-submodules https://github.com/l0cut15/c5-otbr.git
+cd c5-otbr
+```
+
+### Install the ESP-IDF tools
+
+```bash
+scripts/idf.sh install
+```
+
+This runs ESP-IDF's own installer (`esp-idf/install.sh esp32c5`). It downloads the RISC-V compiler toolchain and
+related tools to `~/.espressif/` (about 1.5 GB) and creates ESP-IDF's Python environment there. It takes about
+5-10 minutes, and you only run it once per ESP-IDF version.
+
+**Why a wrapper script:** ESP-IDF normally asks you to run `. ./esp-idf/export.sh` in every shell before `idf.py`.
+`scripts/idf.sh` does that for you in a clean environment (`env -i`, Python 3.12, this repo's ESP-IDF only), so
+you never source it yourself, and an ESP-IDF version already active in your shell can't break the build.
+
+### Host tools for commissioning
+
+```bash
 uv venv -p 3.12 .venv && uv pip install -p .venv -r tools/requirements.txt
 cp .env.example .env        # fill in; .env is git-ignored and must never be committed
 ```
@@ -95,11 +159,10 @@ cp .env.example .env        # fill in; .env is git-ignored and must never be com
 
 ## 2. Build and flash
 
-`scripts/idf.sh` runs `idf.py` on `br/` in a clean environment with this repo's ESP-IDF v6.0.2 and Python 3.12.
-A shell with another IDF version active breaks the build, which is why the script exists.
+`scripts/idf.sh` runs `idf.py` on `br/` with this repo's ESP-IDF (see step 1). The first build
+takes a few minutes; later builds are incremental.
 
 ```bash
-scripts/idf.sh install                        # once: ESP-IDF tools for esp32c5
 scripts/idf.sh set-target esp32c5 build
 PORT=/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 scripts/idf.sh flash monitor
 ```
