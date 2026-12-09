@@ -1,0 +1,5 @@
+# Host tools (tools/*.py). Install into .venv with Python 3.12:
+#   uv venv -p 3.12 .venv && uv pip install -p .venv -r tools/requirements.txt
+websockets>=12     # tools/ha.py: HA WebSocket API
+pyserial>=3.5      # tools/console.py: serial console helper
+esptool>=4.8       # erasing / identifying boards

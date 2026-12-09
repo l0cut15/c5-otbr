@@ -1,0 +1,28 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+sdkconfig.local
+*.local
+*.tlv
+*.key
+*.secret
+
+# Build outputs
+build/
+**/build/
+.cache/
+**/.cache/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+
+# Logs and scratch
+*.log
+runs/

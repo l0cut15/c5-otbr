@@ -1,0 +1,35 @@
+# c5-otbr on ESP32-C5-DevKitC-1 (C5HF4, 4 MB): single chip, no external hardware.
+
+# Thread on the C5's own 802.15.4 radio; Wi-Fi and 802.15.4 time-share one RF path
+CONFIG_OPENTHREAD_RADIO_NATIVE=y
+CONFIG_OPENTHREAD_RADIO_SPINEL_UART=n
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
+CONFIG_AUTO_UPDATE_RCP=n
+CONFIG_ESP_BR_BOARD_STANDALONE=y
+CONFIG_BT_ENABLED=n
+
+# Thread role and BR services
+CONFIG_OPENTHREAD_ENABLED=y
+CONFIG_OPENTHREAD_FTD=y
+CONFIG_OPENTHREAD_BORDER_ROUTER=y
+# Never auto-start: esp-thread-br's auto-start forms a random network when none is stored.
+# br/main/c5_boot.c resumes only a stored, commissioned dataset.
+CONFIG_OPENTHREAD_BR_AUTO_START=n
+CONFIG_OPENTHREAD_BR_START_WEB=y
+CONFIG_LWIP_IPV6_NUM_ADDRESSES=12
+
+# Wi-Fi backhaul: credentials only from NVS (provisioned over the console), never compiled in
+CONFIG_EXAMPLE_CONNECT_WIFI=y
+CONFIG_EXAMPLE_CONNECT_ETHERNET=n
+CONFIG_EXAMPLE_WIFI_SSID=""
+CONFIG_EXAMPLE_WIFI_PASSWORD=""
+
+# 4 MB flash; no RCP firmware partition
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_4mb.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions_4mb.csv"
+CONFIG_OPENTHREAD_CLI_OTA=n
+CONFIG_CREATE_OTA_IMAGE_WITH_RCP_FW=n
+
+# Console on UART0: the DevKitC's USB-UART (CH340) port
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y

@@ -1,0 +1,25 @@
+c5-otbr
+Copyright 2026 c5-otbr contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This project includes or builds on the following third-party software.
+
+esp-thread-br (https://github.com/espressif/esp-thread-br), Apache-2.0
+  Copyright Espressif Systems (Shanghai) CO LTD
+  - br/main/ is derived from examples/basic_thread_border_router (esp_ot_br.c and esp_ot_config.h are modified).
+  - br/components/esp_ot_br_server/ is vendored from components/esp_ot_br_server and modified
+    (src/esp_br_web.c, src/esp_br_web_api.c; see C5_OTBR_PATCHES.md there).
+  - br/components/esp_ot_cli_extension/ is vendored from the esp_ot_cli_extension component 2.0.3 and modified
+    (src/esp_ot_wifi_cmd.c; see C5_OTBR_PATCHES.md there).
+  - br/partitions_4mb.csv and br/server_certs/ca_cert.pem come from the same example.
+  - Also referenced as a git submodule (esp-thread-br/), not redistributed in this repository.
+
+ESP-IDF (https://github.com/espressif/esp-idf), Apache-2.0
+  Copyright Espressif Systems (Shanghai) CO LTD
+  Referenced as a git submodule (esp-idf/). ESP-IDF bundles third-party components under their own licences,
+  including OpenThread (BSD-3-Clause), lwIP (BSD-3-Clause) and mbedTLS (Apache-2.0). Firmware images built from
+  this repository contain those components; their licence texts are in the ESP-IDF source tree.
+
+Modified files carry a "Modified for c5-otbr" notice in their header, as required by section 4(b) of the
+Apache License 2.0. The original copyright and licence notices are retained.
