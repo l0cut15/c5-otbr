@@ -47,6 +47,22 @@ The firmware is `br/`, based on esp-thread-br's `basic_thread_border_router`.
 Patches to the vendored esp-thread-br components are listed in
 `br/components/*/C5_OTBR_PATCHES.md`.
 
+## Dependencies
+
+Every dependency is pinned, so a fresh clone builds the same firmware:
+
+| Dependency | Pinned by | Version |
+| --- | --- | --- |
+| ESP-IDF | git submodule `esp-idf/` | v6.0.2 (`7101770d`). Its toolchain (GCC, OpenOCD) is installed by `scripts/idf.sh install` for that version |
+| OpenThread, lwIP, mbedTLS | bundled with ESP-IDF | as shipped in v6.0.2 |
+| esp-thread-br | git submodule `esp-thread-br/` | `main` @ `14fee1d8` (2026-12-02). Two components are vendored and patched under `br/components/` |
+| Registry components (`espressif/mdns`, `espressif/cjson`, `espressif/esp_rcp_update`, …) | `br/dependencies.lock` (IDF Component Manager) | exact versions in the lock file; ranges in `br/main/idf_component.yml` |
+| Python | `uv` | 3.12 |
+| Host Python packages | `tools/requirements.txt` | exact versions |
+
+To update a dependency, change the submodule commit or run `scripts/idf.sh update-dependencies`. Rebuild, deploy,
+then commit the new `dependencies.lock` together with the change.
+
 ## Requirements
 
 - Linux host with `git`, `uv` (for Python 3.12) and `avahi-browse` (optional, for checks).

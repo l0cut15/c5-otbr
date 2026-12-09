@@ -1,0 +1,301 @@
+dependencies:
+  cmd_system:
+    dependencies: []
+    source:
+      path: ../esp-idf/examples/system/console/advanced/components/cmd_system
+      type: local
+    version: '*'
+  esp_br_http_ota:
+    dependencies: []
+    source:
+      path: ../esp-thread-br/components/esp_br_http_ota
+      type: local
+    version: '*'
+  esp_ot_br_server:
+    dependencies:
+    - name: espressif/cjson
+      rules:
+      - if: idf_version >= 6.0
+      version: ^1.7.19
+    source:
+      path: components/esp_ot_br_server
+      type: local
+    version: '*'
+  esp_ot_cli_extension:
+    dependencies: []
+    source:
+      path: components/esp_ot_cli_extension
+      type: local
+    version: 2.0.3
+  espressif/cjson:
+    component_hash: e788323270d90738662d66fffa910bfe1fba019bba087f01557e70c40485b469
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.7.19~2
+  espressif/esp-serial-flasher:
+    component_hash: 6f5d6859ce5b4a2d1a9eb42fa50aa1101096cb775cfea54440aab209bcb17c53
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.3'
+    - name: espressif/usb_host_cdc_acm
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: idf_version >=4.4
+      - if: target in [esp32s2, esp32s3, esp32p4]
+      version: ^2
+    - name: espressif/usb_host_ch34x_vcp
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: idf_version >=4.4
+      - if: target in [esp32s2, esp32s3, esp32p4]
+      version: ^2.2
+    - name: espressif/usb_host_cp210x_vcp
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: idf_version >=4.4
+      - if: target in [esp32s2, esp32s3, esp32p4]
+      version: ^2.2
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    version: 1.11.0
+  espressif/esp_rcp_update:
+    component_hash: 3d7909fa339ae9de898ae193945a5766ccb7c493f4f949eb2a7508995d76be7a
+    dependencies:
+    - name: espressif/esp-serial-flasher
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^1.8.0
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.7.0
+  espressif/ethernet_init:
+    component_hash: c9a443037d3e5d24604c7df191c7a02db11b29975a1385141da5d59d9aedcbad
+    dependencies:
+    - matches:
+      - if: $CONFIG{ETHERNET_SPI_USE_CH390} == 1
+      name: espressif/ch390
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^0.4.0
+    - matches:
+      - if: $CONFIG{ETHERNET_SPI_USE_DM9051} == 1
+      name: espressif/dm9051
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: idf_version >=6.0
+        version: ^1.0.0
+      version: '*'
+    - matches:
+      - if: idf_version >=6.0
+        version: ^1.0.0
+      name: espressif/dp83848
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
+      - if: $CONFIG{ETHERNET_PHY_USE_DP83848} == 1
+      version: '*'
+    - matches:
+      - if: $CONFIG{ETHERNET_SPI_USE_ENC28J60} == 1
+      name: espressif/enc28j60
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^1.0.0
+    - matches:
+      - if: idf_version >=6.0
+        version: ^1.0.0
+      name: espressif/ip101
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
+      - if: $CONFIG{ETHERNET_PHY_USE_IP101} == 1
+      version: '*'
+    - matches:
+      - if: idf_version >=6.0
+        version: ^1.0.0
+      name: espressif/ksz80xx
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
+      - if: $CONFIG{ETHERNET_PHY_USE_KSZ80XX} == 1
+      version: '*'
+    - matches:
+      - if: $CONFIG{ETHERNET_SPI_USE_KSZ8851SNL} == 1
+      name: espressif/ksz8851snl
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: idf_version >=6.0
+        version: ^1.0.0
+      version: '*'
+    - matches:
+      - if: $CONFIG{ETHERNET_SPI_USE_LAN865X} == 1
+      name: espressif/lan865x
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^0.2.0
+    - name: espressif/lan867x
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
+      - if: $CONFIG{ETHERNET_PHY_USE_LAN867X} == 1
+      version: ^2.0.0
+    - matches:
+      - if: idf_version >=6.0
+        version: ^1.0.0
+      name: espressif/lan87xx
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
+      - if: $CONFIG{ETHERNET_PHY_USE_LAN87XX} == 1
+      version: '*'
+    - matches:
+      - if: idf_version >=6.0
+        version: ^1.0.0
+      name: espressif/rtl8201
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
+      - if: $CONFIG{ETHERNET_PHY_USE_RTL8201} == 1
+      version: '*'
+    - matches:
+      - if: idf_version >=6.1
+        version: ^0.3.0
+      name: espressif/vsc8541
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
+      - if: $CONFIG{ETHERNET_PHY_USE_VSC8541} == 1
+      version: '*'
+    - matches:
+      - if: $CONFIG{ETHERNET_SPI_USE_W5500} == 1
+      name: espressif/w5500
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: idf_version >=6.0
+        version: ^2.0.0
+      version: '*'
+    - matches:
+      - if: $CONFIG{ETHERNET_SPI_USE_W6100} == 1
+      name: espressif/w6100
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^1.0.0
+    - matches:
+      - if: idf_version >=6.1
+        version: ^0.2.0
+      name: espressif/yt8531
+      registry_url: https://components.espressif.com
+      require: private
+      rules:
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORTED} == 1
+      - if: $CONFIG{ETHERNET_SOC_EMAC_SUPPORT_1000M} == 1
+      - if: $CONFIG{ETHERNET_PHY_USE_YT8531} == 1
+      version: '*'
+    - name: idf
+      require: private
+      version: '>=5.4.3,!=5.5.0,!=5.5.1'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.5.0
+  espressif/iperf:
+    component_hash: 347409903a97d7b2a03c51c1cdca3ebca98b72d5b4db150dab18b10a752d7a0b
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.3'
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    version: 1.0.4
+  espressif/iperf-cmd:
+    component_hash: a57aac97272ddc4f4e6f7f20734a78d44d5341667e56b644ca075c2ed04741be
+    dependencies:
+    - name: espressif/iperf
+      registry_url: https://components.espressif.com
+      require: private
+      version: =1.0.4
+    - name: idf
+      require: private
+      version: '>=4.3'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.0.4
+  espressif/mdns:
+    component_hash: 2fa43caa78cc170842255bc7bf71f306bc815cae12e9496bfb12372423019ac7
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.15.1
+  idf:
+    source:
+      type: idf
+    version: 6.0.2
+  ot_examples_common:
+    dependencies:
+    - name: espressif/iperf-cmd
+      version: ^1.0.2
+    - name: cmd_system
+      path: ${IDF_PATH}/examples/system/console/advanced/components/cmd_system
+    source:
+      path: ../esp-idf/examples/openthread/ot_common_components/ot_examples_common
+      type: local
+    version: '*'
+  protocol_examples_common:
+    dependencies:
+    - name: espressif/ethernet_init
+      rules:
+      - if: target != linux
+      version: ^1.3.0
+    source:
+      path: ../esp-idf/examples/common_components/protocol_examples_common
+      type: local
+    version: '*'
+  thread_border_router:
+    dependencies: []
+    source:
+      path: ../esp-thread-br/examples/common/thread_border_router
+      type: local
+    version: '*'
+direct_dependencies:
+- esp_br_http_ota
+- esp_ot_br_server
+- esp_ot_cli_extension
+- espressif/cjson
+- espressif/esp_rcp_update
+- espressif/mdns
+- idf
+- ot_examples_common
+- protocol_examples_common
+- thread_border_router
+manifest_hash: 3b864ca47b8e1250df945c56b8fd17d64d6c7b16d1a70098ece1fddffd22e99f
+target: esp32c5
+version: 3.0.0
