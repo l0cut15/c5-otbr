@@ -1,8 +1,11 @@
 # Status
 
-**Deployed (2026-12-09).** The ESP32-C5 runs as a second border router on an existing Apple Thread network, as a
-router, managed by Home Assistant over the OTBR REST API. Build and commissioning steps are in `README.md`; the
-design is in the spec.
+**Deployed (2026-12-10).** The ESP32-C5 is the border router and leader of its own Thread network, managed by Home
+Assistant over the OTBR REST API and intended as HA's preferred network. The Apple Thread network carries on
+separately with its own border router. Build and commissioning steps are in `README.md`; the design is in the spec.
+
+From 2026-12-09 to 2026-12-10 the C5 was instead a second border router on the Apple network. That was dropped:
+devices went offline when they moved between the Apple and C5 border routers.
 
 ## Verified
 
@@ -10,7 +13,8 @@ design is in the spec.
 | --- | --- |
 | Build | ESP-IDF v6.0.2, esp-thread-br @ `14fee1d8`; no credential or dataset in the image; `otDatasetCreateNewNetwork` not linked |
 | Never forms | Web `/form_network` returns 405; CLI `dataset init new` is refused; with NVS erased the C5 stayed idle for 10 min and enabling Thread over REST was refused |
-| Adoption | `tools/adopt.py` read-back is byte-identical to Home Assistant's dataset; `child` in 3 s, `router` in 40 s |
+| Own network (2026-12-10) | Fresh flash from a clean `main` build; `tools/adopt.py --new-network` dry run, then load: saved with mode 600, read-back byte-identical, `leader` in 9 s; `_meshcop._udp` advertises `c5-otbr` with the new network name |
+| Joining the Apple network (2026-12-09) | `tools/adopt.py` read-back is byte-identical to Home Assistant's dataset; `child` in 3 s, `router` in 40 s |
 | Discovery | `_meshcop._udp` shows `c5-otbr` next to the Apple border router with the same extended PAN ID |
 | Home Assistant | The OTBR integration lists the C5 under the Apple network, not as a separate network |
 | Persistence | After a reset the C5 returns to router on the same dataset with no re-adoption |
@@ -34,12 +38,14 @@ router's own Wi-Fi traffic is a few kbit/s, so this matters only if the C5 is gi
 ## Decisions
 
 - **Single chip:** one ESP32-C5 with its own Wi-Fi and 802.15.4 radios; no external RCP.
-- **One Thread network:** the C5 only ever adopts the existing Apple network's dataset and can never form one.
+- **Own network (2026-12-10):** the C5 leads its own network instead of joining the Apple one, because devices went
+  offline when they moved between border routers. The firmware still can never form a network; the dataset is
+  generated on the build host.
 - **ESP-IDF v6.0.2** (from the originally planned v5.5.6): esp-thread-br builds for the C5 on 6.0.2, and IDF 6.0 has
   full C5 support.
 - **5 GHz-only Wi-Fi, power save off:** keeps Wi-Fi off the 2.4 GHz band and keeps multicast (RA, mDNS) reliable.
 - **4 MB flash layout** (ESP32-C5HF4): esp-thread-br's 4 MB partition table without the RCP firmware partition.
-- **Optional new-network flow (2026-12-10):** `tools/adopt.py --new-network` generates a complete dataset on the build
+- **New-network flow (2026-12-10), now the main flow:** `tools/adopt.py --new-network` generates a complete dataset on the build
   host so the C5 can lead its own network; the firmware is unchanged and still never generates one. Tested against a
   simulated border router (generation, guards, save file, byte-identical read-back) and with a read-only dry run
   against the deployed C5, which correctly refused to leave the Apple network without `--replace`.

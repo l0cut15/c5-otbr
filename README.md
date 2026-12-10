@@ -4,15 +4,16 @@ A Thread border router on a **single ESP32-C5**. It uses the chip's own radios: 
 802.15.4 for Thread. There is no external radio and nothing is wired between boards. It is managed by Home
 Assistant over the OpenThread Border Router (OTBR) REST API, and has two deployment flows:
 
-- **Join an existing network** (main flow): the C5 joins the Apple Thread network (called *HomeThread* in these
-  docs) as an extra border router.
-- **Start a new network** (alternative): the C5 leads a separate network, using a dataset generated on the build
-  computer.
+- **Start a new network** (main flow): the C5 is the border router and leader of its own Thread network, using a
+  dataset generated on the build computer. Home Assistant uses it as its preferred network.
+- **Join an existing network** (alternative): the C5 joins an Apple Thread network (called *HomeThread* in these
+  docs) as an extra border router. See the known issue in that section before choosing it.
 
 Either way, the firmware itself never generates a network.
 
-Status: **deployed 2026-12-09**. It is a router on HomeThread, listed under HomeThread in Home Assistant, next to the
-Apple border router.
+Status: **deployed 2026-12-10** as the border router of its own network, managed by Home Assistant. The Apple
+network carries on separately with its own border router. Joining the Apple network was deployed on 2026-12-09
+and then dropped, because devices went offline when they moved between the Apple and C5 border routers.
 
 | Document | Contents |
 | --- | --- |
@@ -68,9 +69,10 @@ then commit the new `dependencies.lock` together with the change.
 - A Linux computer with about **7 GB** free disk space and an internet connection for the first build. Tested
   on Ubuntu 24.04 and Arch Linux; other Debian-based distributions should work with the same packages.
 - ESP32-C5-DevKitC-1 (ESP32-C5HF4, 4 MB flash), connected through its UART (CH340) USB port.
-- A 5 GHz SSID on the same IPv6-capable LAN segment as the Apple border router and Home Assistant.
-- Home Assistant with the Thread integration and the Apple network's credentials synced from the iOS companion
-  app (Settings → Companion App → Troubleshooting → Sync Thread credentials).
+- A 5 GHz SSID on the same IPv6-capable LAN segment as Home Assistant.
+- Home Assistant with the Thread and Matter integrations.
+- To join an Apple network instead (alternative flow): its credentials synced into HA from the iOS companion app
+  (Settings → Companion App → Troubleshooting → Sync Thread credentials).
 
 ## 1. Set up the build host (once)
 
@@ -151,9 +153,9 @@ cp .env.example .env        # fill in; .env is git-ignored and must never be com
 | --- | --- | --- |
 | `HA_URL` | no | e.g. `http://homeassistant.local:8123` |
 | `HA_TOKEN` | **yes** | Long-lived token. Create it on a dedicated HA user so it can be revoked on its own |
-| `APPLE_EXT_PANID` | no | HomeThread's extended PAN ID (`<ext-panid>`). `tools/adopt.py` adopts only this network |
-| `ALLOW_LIVE_DATASET` | no | Keep `0`. Set it to `1` on the command line for the one run that joins the Apple network |
-| `ALLOW_NEW_NETWORK` | no | Keep `0`. Set it to `1` on the command line for the one run that loads any other network (new-network flow) |
+| `APPLE_EXT_PANID` | no | HomeThread's extended PAN ID (`<ext-panid>`). Used by the join flow, which adopts only this network, and to keep the new-network flow from loading it |
+| `ALLOW_LIVE_DATASET` | no | Keep `0`. Set it to `1` on the command line for the one run that joins the Apple network (alternative flow) |
+| `ALLOW_NEW_NETWORK` | no | Keep `0`. Set it to `1` on the command line for the one run that loads a new network |
 | `WIFI_SSID`, `WIFI_PSK` | PSK **yes** | Used only by you at the console; never compiled in |
 | `PORT_C5_BR` | no | `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` |
 
@@ -184,11 +186,11 @@ Notes:
 
 ## 3. Connect Wi-Fi (once)
 
-In the monitor (`esp32c5>` prompt):
+In the monitor (`esp32c5>` prompt). The Wi-Fi commands are part of the OpenThread CLI, so they start with `ot`:
 
 ```text
-wifi connect -s <ssid> -p <password>
-wifi state
+ot wifi connect -s <ssid> -p <password>
+ot wifi state
 ```
 
 The credentials are saved to NVS. After a reboot the C5 reconnects on its own and starts the border router
@@ -197,14 +199,101 @@ services. With no Thread dataset yet, it logs `awaiting dataset` every minute. T
 Find the C5's IP address in the boot log, or in your router's client list. It is easiest to give the C5 a DHCP
 reservation, using its Wi-Fi MAC `<c5 wifi mac>`.
 
-## 4. Commission onto the Thread network
+## 4. Start the Thread network
 
-There are two deployment flows. This section is the main one: **join the existing Apple network** as an extra
-border router. To make the C5 the border router of a **new, separate network** instead, skip to
-[Alternative: start a new Thread network](#alternative-start-a-new-thread-network) after step 3.
+The C5 becomes the border router and **leader** of a new network. The firmware still never generates a network
+itself: `adopt.py` generates a complete dataset on the build computer, with fresh random credentials, saves it, and
+loads it onto the C5.
 
-The C5 gets the Apple network's dataset from Home Assistant and nothing else. First a dry run, which changes
-nothing:
+Before you start:
+- **Pick a channel** from 11 to 26. If another Thread or Zigbee network is nearby, such as an Apple one, choose a
+  different channel so the networks don't share airtime. HA's Thread panel shows the channel of each known network.
+- **Choose a network name** of 1-16 bytes.
+- **Choose a private place** for the saved dataset. The file holds the network key. `*.tlv` is git-ignored, but
+  keep it outside the repository anyway, for example in `~/secure/` (mode 700) or a password manager.
+
+Dry run first. It generates a dataset in memory, checks it, checks what the C5 holds now, and changes nothing:
+
+```bash
+.venv/bin/python tools/adopt.py --new-network MyThread --channel 20 \
+    --save-tlv ~/secure/mythread.tlv --br http://<c5 address> --dry-run
+```
+
+Then load it:
+
+```bash
+ALLOW_NEW_NETWORK=1 .venv/bin/python tools/adopt.py --new-network MyThread --channel 20 \
+    --save-tlv ~/secure/mythread.tlv --br http://<c5 address>
+# saved the new dataset to ~/secure/mythread.tlv (mode 600; holds the network key, keep it private)
+# read-back: HTTP 200, byte-identical
+# state=leader after 9s
+```
+
+`adopt.py` does the following, in order:
+1. Generates the network key, PSKc, PAN ID, extended PAN ID and mesh-local prefix from a cryptographic random
+   source. It also sets the channel, an active timestamp, the default security policy and the channel mask.
+2. Refuses to run without `ALLOW_NEW_NETWORK=1`, if the save file already exists, or if the C5 already holds a
+   different network.
+3. Saves the dataset to `--save-tlv` with mode 600, *before* touching the C5, so it can't be lost.
+4. Over REST: disables Thread, writes the dataset, enables Thread again, checks the read-back is byte-identical
+   and waits for the C5 to attach. Expect `leader` within about 10 seconds.
+
+It prints only the masked summary. The network key and PSKc show their first 4 hex characters only.
+
+**If the C5 is already on a network**, `adopt.py` refuses. Add `--replace` to move it: the C5 then leaves that
+network.
+
+## 5. Add to Home Assistant
+
+Settings → Devices & services → Add integration → **OpenThread Border Router**, URL `http://<c5 address>:80`.
+Add it only *after* step 4, because HA may push its own choice of dataset into an empty border router. If HA
+already has an entry for this address from an earlier deployment, reload it instead. Because the C5 already holds
+the new dataset, HA reads it and adds the network to its Thread panel. HA does not replace it.
+
+Then:
+1. In the Thread panel, select the new network and choose **Use as preferred network**. HA's Matter integration
+   then commissions new Thread devices onto it.
+2. On each iPhone you use to add devices through the HA companion app, run "Sync Thread credentials", so the
+   phone knows the network.
+
+Devices already on another network, such as an Apple one, are not affected: they stay on it and keep working in
+Apple Home and HA. "Preferred" only decides where HA puts **new** devices.
+
+## 6. Check
+
+1. `curl -s http://<c5 address>/node/state` returns `leader`. Once other routers join, it may return `router`.
+2. `avahi-browse -rt _meshcop._udp` shows `c5-otbr` with `nn=MyThread`.
+3. HA's Thread panel lists `c5-otbr` under MyThread, marked preferred.
+4. A Matter-over-Thread device added from HA joins MyThread and responds. To also control it from Apple Home,
+   share it from HA (device page → Matter → Share device).
+
+### Things to know about your own network
+
+- **Separate from any Apple network:** devices on two networks don't route through each other at the Thread
+  level. Apple Home can still control Matter devices on this network over IP once they are shared with it.
+- **The C5 is its only border router.** Thread loses frames under heavy Wi-Fi load on the C5 (see Operating
+  rules), and there is no second border router to take over.
+- **Coverage needs routers:** add mains-powered Thread devices, such as `c6-thread-extender`, commissioned onto
+  this network from HA. A device moving from another network must be factory reset, removed from its old
+  controller, and added again from HA.
+- **Keep the saved dataset:** restoring a replaced or erased C5 to the same network is
+  `ALLOW_NEW_NETWORK=1 .venv/bin/python tools/adopt.py --tlv-file ~/secure/mythread.tlv --br http://<c5 address>`.
+  Without it, every device would have to be commissioned again onto a new network.
+- **Channel and key changes** on this network are yours to make, as a pending dataset. HA's OTBR integration can
+  change the channel.
+
+## Alternative: join an existing Apple Thread network
+
+The C5 joins an Apple network as an extra border router, using the dataset HA has from the iOS companion app.
+
+> **Known issue:** with the C5 and an Apple border router on the same network, devices went offline when they
+> moved from one border router to the other, and stayed unreachable from Apple Home and HA until they
+> re-registered. Joining was deployed on 2026-12-09 and then dropped for the main flow above. Use it only if you
+> can test and live with that.
+
+### 4a. Join
+
+First a dry run, which changes nothing:
 
 ```bash
 .venv/bin/python tools/adopt.py --source ha --dry-run
@@ -224,106 +313,28 @@ ALLOW_LIVE_DATASET=1 .venv/bin/python tools/adopt.py --source ha --br http://<c5
 4. Checks the stored dataset is byte-identical to HA's.
 5. Waits for the C5 to attach.
 
-It never prints the network key. Expect `child` within seconds and `router` within a couple of minutes:
+Expect `child` within seconds and `router` within a couple of minutes. If the C5 holds another network, add
+`--replace`.
 
-```bash
-curl -s http://<c5 address>/node/state          # "router"
-curl -s http://<c5 address>/node/ext-panid      # "<ext-panid>"
-```
+### 5a. Add to Home Assistant
 
-## 5. Add to Home Assistant
+As in step 5, but leave HomeThread as the preferred network. The Thread panel should list `c5-otbr` under
+HomeThread.
 
-Settings → Devices & services → Add integration → **OpenThread Border Router**, URL `http://<c5 address>:80`.
-Add it only *after* step 4, because HA may push its own choice of dataset into an empty border router. The
-Thread panel should list `c5-otbr` under HomeThread. HomeThread stays the preferred network.
+### 6a. Check
 
-## 6. Check
-
-1. `curl -s http://<c5 address>/node/state` returns `router` or `leader`.
+1. `curl -s http://<c5 address>/node/state` returns `router`, and `/node/ext-panid` returns HomeThread's.
 2. `avahi-browse -rt _meshcop._udp` shows `c5-otbr` and the Apple border router, both `nn=HomeThread`.
-3. HA's Thread panel lists `c5-otbr` under HomeThread.
-4. A Thread device, such as the RGB light, works from both Apple Home and HA.
+3. A Thread device works from both Apple Home and HA.
 
-## Alternative: start a new Thread network
-
-Use this when the C5 should be the border router of its **own** network, for example where there is no Apple
-Thread network to join. The firmware is the same: the C5 still never generates a network itself. Instead,
-`adopt.py` generates a complete dataset on the build computer, with fresh random credentials, and loads it. With
-no other device on that network, the C5 becomes its **leader**.
-
-Before you start:
-- **Pick a channel** from 11 to 26. If another Thread or Zigbee network is nearby, choose a different channel from
-  it: HA's Thread panel shows the channel of each known network.
-- **Choose a network name** of 1-16 bytes.
-- **Choose a private place** for the saved dataset. The file holds the network key. `*.tlv` is git-ignored, but
-  keep it outside the repository anyway, for example in a password manager.
-
-### 4b. Generate and load the new network
-
-Dry run first. It generates a dataset in memory, checks it, checks what the C5 holds now, and changes nothing:
-
-```bash
-.venv/bin/python tools/adopt.py --new-network MyThread --channel 20 \
-    --save-tlv ~/secure/mythread.tlv --br http://<c5 address> --dry-run
-```
-
-Then load it:
-
-```bash
-ALLOW_NEW_NETWORK=1 .venv/bin/python tools/adopt.py --new-network MyThread --channel 20 \
-    --save-tlv ~/secure/mythread.tlv --br http://<c5 address>
-```
-
-`adopt.py` does the following, in order:
-1. Generates the network key, PSKc, PAN ID, extended PAN ID and mesh-local prefix from a cryptographic random
-   source. It also sets the channel, an active timestamp, the default security policy and the channel mask.
-2. Refuses to run without `ALLOW_NEW_NETWORK=1`, if the save file already exists, or if the C5 already holds a
-   different network.
-3. Saves the dataset to `--save-tlv` with mode 600, *before* touching the C5, so it can't be lost.
-4. Loads it over REST, as in step 4, checks the read-back is byte-identical and waits for the C5 to attach.
-   Expect `leader`.
-
-It prints only the masked summary. The network key and PSKc show their first 4 hex characters only.
-
-**If the C5 is already on a network** (for example the Apple one), `adopt.py` refuses. Add `--replace` to move
-it: the C5 then leaves that network. To go back, re-run step 4 with `--replace`.
-
-### 5b. Add to Home Assistant
-
-Settings → Devices & services → Add integration → **OpenThread Border Router**, URL `http://<c5 address>:80`.
-Because the C5 already holds the new dataset, HA reads it and adds the network to its Thread panel. HA does not
-replace it.
-
-- To have HA commission new Matter devices onto this network, open the Thread panel, select the new network and
-  choose **Use as preferred network**. Only do this if it should replace your current preferred network.
-- To commission from an iPhone onto this network, use the HA companion app's "Sync Thread credentials", so the
-  phone knows the network.
-
-### 6b. Check
-
-1. `curl -s http://<c5 address>/node/state` returns `leader`. If other routers have joined, it may return `router`.
-2. `avahi-browse -rt _meshcop._udp` shows `c5-otbr` with `nn=MyThread`.
-3. HA's Thread panel lists `c5-otbr` under MyThread.
-4. A Matter-over-Thread device commissioned from HA (with MyThread preferred) joins and responds.
-
-### Things to know about a separate network
-
-- **Separate from the Apple network:** devices on the two networks don't route through each other at the Thread
-  level. Apple Home can still control Matter devices on the new network over IP once they are shared with it.
-- **Needs its own routers:** coverage comes from the C5 and any mains-powered Thread devices on the new network.
-  Add a router, such as `c6-thread-extender`, commissioned onto it.
-- **Keep the saved dataset:** restoring a replaced or erased C5 to the same network is
-  `ALLOW_NEW_NETWORK=1 .venv/bin/python tools/adopt.py --tlv-file ~/secure/mythread.tlv --br http://<c5 address>`.
-  Without it, devices would have to be re-commissioned onto a new network.
-- **Channel and key changes** on this network are yours to make, as a pending dataset. HA's OTBR integration can
-  change the channel. The rule against pending datasets applies to the Apple network only.
+**Rules while joined:** the channel and key belong to the Apple side. Never use HA's OTBR channel-change or reset
+actions on this router, and never send a pending dataset.
 
 ## Operating rules
 
-- **Joined to the Apple network:**
-  - Its channel and key belong to the Apple side.
-  - Never use HA's OTBR channel-change or reset actions on this router.
-  - Never send a pending dataset.
+- Datasets reach the C5 only through `tools/adopt.py`, with `ALLOW_NEW_NETWORK=1` or `ALLOW_LIVE_DATASET=1` set
+  for that one run.
+- When joined to an Apple network, see the rules in that section.
 - Don't use the **Join** or form buttons in the C5's web GUI.
 - The REST API on port 80 is unauthenticated and can change the dataset. Keep the C5 on a trusted LAN segment.
 - Don't give the C5 other heavy Wi-Fi work. Wi-Fi and Thread share one RF path, and Thread loses frames under
@@ -333,12 +344,12 @@ replace it.
 
 | Situation | What to do |
 | --- | --- |
-| Firmware update | `scripts/idf.sh build`, then `PORT=… scripts/idf.sh app-flash`. The C5 rejoins as router on its own |
-| Wi-Fi password change | At the console: `wifi connect -s <ssid> -p <new password>` |
-| Apple network re-formed (all Apple BRs reset) | Resync Thread credentials in the iOS app, then repeat step 4 |
-| Restore a C5 on a network you created | `ALLOW_NEW_NETWORK=1 tools/adopt.py --tlv-file <saved file> --br …` (add `--replace` if it holds another network) |
+| Firmware update | `scripts/idf.sh build`, then `PORT=… scripts/idf.sh app-flash`. The C5 resumes its network on its own |
+| Wi-Fi password change | At the console: `ot wifi connect -s <ssid> -p <new password>` |
+| Restore the C5 on your network | `ALLOW_NEW_NETWORK=1 tools/adopt.py --tlv-file <saved file> --br …` (add `--replace` if it holds another network) |
+| Joined to an Apple network that was re-formed | Resync Thread credentials in the iOS app, then repeat step 4a |
 | Remove the C5 from Thread | At the console: `ot factoryreset`. This clears only the Thread settings; Wi-Fi stays. The C5 returns to `awaiting dataset` |
-| Start from scratch | `.venv/bin/esptool --port <p> erase-flash`, then steps 2-5 |
+| Start from scratch | `.venv/bin/esptool --port <p> erase-flash`, then steps 2-5. To keep the same network, use `--tlv-file` with the saved dataset in step 4 |
 | Diagnose coexistence | Console `coex [txrx [txrx_at [idle]]]` changes the 802.15.4 priority at runtime only. Defaults: `low middle`. Raising `txrx` takes Wi-Fi off the air |
 
 ## License
@@ -356,7 +367,7 @@ br/                       firmware (ESP-IDF project)
   components/             vendored, patched esp-thread-br components (see C5_OTBR_PATCHES.md)
   sdkconfig.defaults*     committed configuration; no credentials
 scripts/idf.sh            clean-environment idf.py wrapper
-tools/adopt.py            load a dataset onto the C5: join the Apple network (from HA) or start a new one
+tools/adopt.py            load a dataset onto the C5: start a new network, restore a saved one, or join the Apple network
 tools/ha.py               read-only HA access (Thread datasets, entity states)
 tools/console.py          serial console helper with secret masking
 tools/envfile.py          .env loader and masking

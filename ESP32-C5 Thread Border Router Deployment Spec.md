@@ -2,6 +2,14 @@
 
 Dec 9, 2026
 
+> **Revised 2026-12-10: own network.** With the C5 and the Apple border router on the same network, devices went
+> offline when they moved between the two border routers, and stayed unreachable until they re-registered. The
+> owner therefore made the **new-network flow the main deployment**: the C5 is the border router and leader of its
+> own network (a dataset generated on the build host), Home Assistant's preferred network. The Apple network
+> carries on separately with the Apple TV as its border router; devices on it are unaffected. Joining the Apple
+> network remains documented as an alternative. Where the sections below describe the C5 as a member of the Apple
+> network, they describe that alternative.
+
 > **Revised 2026-12-09: simplified.** The owner removed the acceptance-test suite, the bench lab network and
 > the automated test loop. There is **one Thread network, HomeThread** (the Apple network). The C5 is built,
 > given the HomeThread dataset from HA, and checked by hand with the short deployment checklist below.
@@ -116,7 +124,7 @@ The border router is a Wi-Fi station on the same IPv6-capable LAN segment as the
 ### Wi-Fi provisioning
 
 - Credentials live only in NVS. The image boots with empty Wi-Fi credentials; esp-thread-br tries NVS first and then the menuconfig values, so `EXAMPLE_WIFI_SSID` and `EXAMPLE_WIFI_PASSWORD` stay empty in every committed `sdkconfig.defaults*`.
-- Provisioning is by serial console: `wifi connect -s <ssid> -p <psk>`, which persists to NVS. The SSID is `<5 GHz SSID>` (5 GHz only).
+- Provisioning is by serial console: `ot wifi connect -s <ssid> -p <psk>` (an OpenThread CLI extension, hence the `ot` prefix), which persists to NVS. The SSID is `<5 GHz SSID>` (5 GHz only).
 - The SSID must offer 5 GHz. If the access point is dual-band under one SSID, the 5 GHz band lock still keeps the station off 2.4 GHz.
 - After a disconnect, reconnect with backoff (1 s doubling to a 60 s cap). The Thread side keeps running while Wi-Fi is down.
 
@@ -176,8 +184,8 @@ The console path is equivalent and used when REST is unreachable: `dataset set a
 
 ### Alternative flow: a new network
 
-> **Added 2026-12-10 (owner).** An optional deployment where the C5 is the border router and leader of its own,
-> separate network, for sites with no Apple Thread network to join.
+> **Added 2026-12-10 (owner); main deployment since 2026-12-10.** The C5 is the border router and leader of its
+> own, separate network.
 
 The firmware does not change and still never generates a dataset. `tools/adopt.py --new-network NAME --channel N
 --save-tlv FILE` generates a complete active dataset on the build host:
@@ -277,9 +285,9 @@ After a build, check the generated `br/sdkconfig` contains each key above, since
 ### Provisioning order
 
 1. Flash the BR.
-2. Over the serial console, run `wifi connect -s <ssid> -p <psk>` and check `wifi state` shows connected on a 5 GHz channel.
-3. `tools/adopt.py --source ha --dry-run`, then with the owner's go-ahead `ALLOW_LIVE_DATASET=1 tools/adopt.py --source ha --br http://<c5 address>`.
-4. Add the OTBR integration in HA.
+2. Over the serial console, run `ot wifi connect -s <ssid> -p <psk>` and check `ot wifi state` shows `connected` (the log shows a 5 GHz channel).
+3. Own network (main): `tools/adopt.py --new-network NAME --channel N --save-tlv FILE --br http://<c5 address> --dry-run`, then with the owner's go-ahead the same with `ALLOW_NEW_NETWORK=1`. Joining the Apple network (alternative): `tools/adopt.py --source ha --dry-run`, then `ALLOW_LIVE_DATASET=1 tools/adopt.py --source ha --br http://<c5 address>`.
+4. Add the OTBR integration in HA (or reload an existing entry). For the own network, mark it preferred.
 5. Work through the deployment checklist.
 
 ### ESP32-C6 router builds
@@ -293,9 +301,11 @@ The C6 routers (repo `c6-thread-extender`) are built on esp-matter `release/v1.6
 
 ## Deployment checklist
 
-Checked by hand once the C5 is on HomeThread. There is no automated test suite.
+Checked by hand. There is no automated test suite. For the main flow (own network), steps 2-4 read: `leader`
+with the new network's extended PAN ID; `c5-otbr` advertised with the new network name; HA lists the C5 under the
+new network, marked preferred; a device added from HA joins it. The steps below are for joining HomeThread.
 
-1. Wi-Fi: `wifi state` on the console shows connected on a channel of 36 or above.
+1. Wi-Fi: `ot wifi state` on the console shows `connected`, and the log shows a channel of 36 or above.
 2. Thread: `GET /node/state` returns `router` or `leader` within 5 minutes, and `GET /node/ext-panid` is HomeThread's (`<ext-panid>`).
 3. Discovery: `avahi-browse -rt _meshcop._udp` shows `c5-otbr` alongside the Apple border router, with the same extended PAN ID.
 4. HA: after adding the OTBR integration, the Thread panel lists the C5 under HomeThread, not as a network of its own.
@@ -303,7 +313,7 @@ Checked by hand once the C5 is on HomeThread. There is no automated test suite.
 
 ## Safety rules
 
-- In this house there is one Thread network, HomeThread. The firmware never generates a network; a new one exists only through the owner-run new-network flow (`ALLOW_NEW_NETWORK=1`).
+- The firmware never generates a network; a new one exists only through the owner-run new-network flow (`ALLOW_NEW_NETWORK=1`). Since 2026-12-10 the house has two: the C5's own network and HomeThread.
 - The C5 is given datasets only through `tools/adopt.py`: HomeThread's with `ALLOW_LIVE_DATASET=1`, any other with `ALLOW_NEW_NETWORK=1`, and never over a different network it already holds without `--replace`.
 - Never send a pending dataset, a channel change or a reset to HomeThread, from the C5, a script or HA's OTBR integration.
 - Secrets live only in `.env` (never committed) and NVS. `HA_TOKEN` and `WIFI_PSK` are never printed. Network keys and PSKc are shown only as their first 4 hex characters, and datasets are read only through the masking tools.

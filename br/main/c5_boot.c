@@ -9,7 +9,7 @@
  *  - Thread: if a commissioned active dataset is stored, bring up IPv6 and start Thread at once, so the
  *    mesh keeps a router even while Wi-Fi is down. Otherwise stay detached and log "awaiting dataset"
  *    every 60 s. Never forms a network: no esp_openthread_auto_start(NULL), no otDatasetCreateNewNetwork().
- *  - Wi-Fi: credentials only from NVS (provisioned with the console `wifi connect`). Station only,
+ *  - Wi-Fi: credentials only from NVS (provisioned with the console `ot wifi connect`). Station only,
  *    5 GHz only, power save off. Retries with backoff (1 s doubling to 60 s), at boot and after any disconnect.
  *  - Border router services start once Wi-Fi is up (backbone netif = Wi-Fi station).
  *  - Never logs the Wi-Fi password or Thread keys.
@@ -90,7 +90,7 @@ static void border_router_services_start(void)
     esp_openthread_lock_acquire(portMAX_DELAY);
     esp_openthread_set_backbone_netif(get_example_netif());
     ESP_ERROR_CHECK(esp_openthread_border_router_init());
-    esp_ot_wifi_border_router_init_flag_set(true); /* stops the console `wifi connect` from re-initialising */
+    esp_ot_wifi_border_router_init_flag_set(true); /* stops the console `ot wifi connect` from re-initialising */
     esp_openthread_lock_release();
     s_br_initialized = true;
     ESP_LOGI(TAG, "border router services started on the Wi-Fi backbone");
@@ -134,13 +134,13 @@ static void boot_task(void *arg)
 
         if (!s_br_initialized) {
             if (esp_ot_wifi_state_get() == OT_WIFI_CONNECTED) {
-                /* provisioned interactively with `wifi connect`; the console path inits the BR itself */
+                /* provisioned interactively with `ot wifi connect`; the console path inits the BR itself */
                 esp_wifi_set_ps(WIFI_PS_NONE);
                 s_br_initialized = true;
                 s_wifi_up = true;
             } else if ((first_pass || log_now) && esp_ot_wifi_config_get_ssid(ssid) == ESP_OK && ssid[0]) {
                 /* NVS is read at boot and then once a minute (it logs on every miss); the console
-                 * `wifi connect` path is detected above through the Wi-Fi state instead. */
+                 * `ot wifi connect` path is detected above through the Wi-Fi state instead. */
                 psk[0] = '\0';
                 esp_ot_wifi_config_get_password(psk);
                 ESP_LOGI(TAG, "connecting to Wi-Fi \"%s\" (5 GHz only)", ssid);
@@ -157,7 +157,7 @@ static void boot_task(void *arg)
                 }
                 memset(psk, 0, sizeof(psk));
             } else if (log_now) {
-                ESP_LOGW(TAG, "awaiting Wi-Fi: provision with `wifi connect -s <ssid> -p <psk>`");
+                ESP_LOGW(TAG, "awaiting Wi-Fi: provision with `ot wifi connect -s <ssid> -p <psk>`");
             }
         }
 
