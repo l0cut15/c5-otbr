@@ -279,15 +279,37 @@ network.
 
 ## 5. Add to Home Assistant
 
-Settings → Devices & services → Add integration → **OpenThread Border Router**, URL `http://<c5 address>:80`.
-Add it only *after* step 4, because HA may push its own choice of dataset into an empty border router. If HA
-already has an entry for this address from an earlier deployment, reload it instead. Because the C5 already holds
-the new dataset, HA reads it and adds the network to its Thread panel. HA does not replace it.
+HA gets the new network's credentials only through its OpenThread Border Router integration, and it can make a
+network preferred only once it holds them. But when the integration is added, HA does two things in a row:
+1. It imports the network the C5 holds, so the new network appears in its Thread panel.
+2. It writes **its current preferred network** into the C5. If that is an Apple network, the C5 now leaves your
+   new network and joins the Apple one as a router.
 
-Then:
-1. In the Thread panel, select the new network and choose **Use as preferred network**. HA's Matter integration
-   then commissions new Thread devices onto it.
-2. On each iPhone you use to add devices through the HA companion app, run "Sync Thread credentials", so the
+So the C5 gets moved, and you move it straight back. Do these steps one after the other. While the C5 is on an
+Apple network it can renumber that network's mesh and knock its devices offline (see the known issue under
+[Optional: join an existing Apple Thread network](#optional-join-an-existing-apple-thread-network)).
+
+1. Settings → Devices & services → Add integration → **OpenThread Border Router**, URL `http://<c5 address>:80`.
+   Add it only *after* step 4. If HA already has an entry for this address, delete it and add it again.
+2. Settings → Devices & services → **Thread** → Configure. The new network is listed under "Other networks". Open
+   its ⋮ menu and choose **Use as preferred network**. If there is no ⋮ menu, HA has not imported the network:
+   check the integration entry loaded without errors.
+3. Move the C5 back onto the new network from the saved dataset:
+
+   ```bash
+   ALLOW_NEW_NETWORK=1 .venv/bin/python tools/adopt.py --tlv-file ~/secure/mythread.tlv --replace \
+       --br http://<c5 address>
+   ```
+
+   If the C5 was not moved, this just rewrites the same network: Thread restarts briefly and the C5 is leader again
+   within about 30 seconds.
+4. Check the C5 holds the new network and stays on it. HA does not push again once the new network is preferred:
+
+   ```bash
+   curl -s http://<c5 address>/node/ext-panid      # the new network's extended PAN ID, not the Apple one
+   ```
+
+5. On each iPhone you use to add devices through the HA companion app, run "Sync Thread credentials", so the
    phone knows the network.
 
 Devices already on another network, such as an Apple one, are not affected: they stay on it and keep working in
@@ -296,6 +318,7 @@ Apple Home and HA. "Preferred" only decides where HA puts **new** devices.
 ## 6. Check
 
 1. `curl -s http://<c5 address>/node/state` returns `leader`. Once other routers join, it may return `router`.
+   A few minutes after step 5, `/node/ext-panid` is still the new network's.
 2. `avahi-browse -rt _meshcop._udp` shows `c5-otbr` with `nn=MyThread`.
 3. HA's Thread panel lists `c5-otbr` under MyThread, marked preferred.
 4. A Matter-over-Thread device added from HA joins MyThread and responds. To also control it from Apple Home,
@@ -352,8 +375,9 @@ Expect `child` within seconds and `router` within a couple of minutes. If the C5
 
 ### 5a. Add to Home Assistant
 
-As in step 5, but leave HomeThread as the preferred network. The Thread panel should list `c5-otbr` under
-HomeThread.
+Add the integration as in step 5, item 1, and leave HomeThread as the preferred network. HA writes its preferred
+network into the C5, which here is HomeThread, the network it already holds, so nothing changes. The Thread panel
+should list `c5-otbr` under HomeThread.
 
 ### 6a. Check
 

@@ -199,8 +199,10 @@ other device on that network, the C5 becomes its leader. Guards:
 - `--replace` is required if the C5 already holds a different network. This protects the Apple network membership.
 - `--tlv-file` with the saved file restores a C5 to the same network.
 
-HA adds such a network when its OTBR integration is pointed at the C5 (HA does not overwrite an existing dataset).
-Making it HA's preferred network is the owner's choice. The Apple-network rules below (no pending datasets or
+HA imports such a network when its OTBR integration is added for the C5, but it then writes its current preferred
+network into the C5 (observed 2026-12-10: the C5 moved from its own network to HomeThread as a router). The order is
+therefore: add the integration, mark the new network preferred, restore the C5 with `adopt.py --tlv-file ...
+--replace`, and check `/node/ext-panid`. HA did not push again once the new network was preferred. The Apple-network rules below (no pending datasets or
 channel changes) do not apply to a network the owner created.
 
 ### Persistence and updates
@@ -219,8 +221,8 @@ HA manages the C5 through its OpenThread Border Router integration over REST, at
 | REST compatibility | esp-thread-br documents its API as compatible with ot-br-posix, the API HA uses ([codelab](https://docs.espressif.com/projects/esp-thread-br/en/latest/codelab/home_assistant.html)). The port is 80, not the ot-br-posix default of 8081. |
 | Endpoints HA needs | `GET`/`PUT /node/dataset/active`, `PUT /node/dataset/pending`, `GET`/`PUT /node/state`, `GET /node/ba-id`, `GET /node/ext-address`. Each must return 200 with the content type that `python-otbr-api` expects. |
 | Discovery | `_meshcop._udp` must advertise the Apple network's extended PAN ID and network name. HA groups border routers by extended PAN ID. |
-| Adding the integration | Settings, Devices & services, Add integration, OpenThread Border Router, URL `http://c5-otbr.local:80`. Add it only after adoption; if added earlier, HA may push its own choice of dataset into an empty router. |
-| Preferred network | The Apple network stays preferred in HA, so HA's Matter commissioning places new devices on it. |
+| Adding the integration | Settings, Devices & services, Add integration, OpenThread Border Router, URL `http://c5-otbr.local:80`. Add it only after adoption. On adding, HA imports the C5's dataset and then writes HA's **preferred** dataset into the C5, replacing what it held. |
+| Preferred network | Own network (standard): mark it preferred straight after adding the integration, then restore the C5 with `--tlv-file --replace`. Joining HomeThread (optional): HomeThread stays preferred, so the write changes nothing. |
 
 Operating rules for HA:
 
