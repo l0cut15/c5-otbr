@@ -320,6 +320,7 @@ new network, marked preferred; a device added from HA joins it. The steps below 
 - Never send a pending dataset, a channel change or a reset to HomeThread, from the C5, a script or HA's OTBR integration.
 - Secrets live only in `.env` (never committed) and NVS. `HA_TOKEN` and `WIFI_PSK` are never printed. Network keys and PSKc are shown only as their first 4 hex characters, and datasets are read only through the masking tools.
 - Home Assistant is reached only through `tools/ha.py`, which is read-only: `thread/list_datasets`, `thread/get_dataset_tlv` and entity states.
+- One owner-run exception: `tools/matter_commission.py` sends a single command to HA's Matter Server, `commission_with_code` with `network_only: true`, for a device that is already on the network. It cannot send any other command.
 
 ## Known limitations
 

@@ -315,6 +315,39 @@ Apple network it can renumber that network's mesh and knock its devices offline 
 Devices already on another network, such as an Apple one, are not affected: they stay on it and keep working in
 Apple Home and HA. "Preferred" only decides where HA puts **new** devices.
 
+### Adding a device by hand, when the companion app fails
+
+The companion app's "Add Matter device" flow can put a device on the new network but never hand it to HA's Matter
+Server: the device joins, stays open for pairing, and HA's Matter Server logs nothing. In that case, finish
+commissioning straight through the Matter Server:
+
+1. Factory reset the device and power it from a charger, not a computer. On the XIAO and Super Mini C6 boards,
+   opening the serial port resets the chip, and a reset during commissioning silently aborts it. Check that nothing
+   holds the port: `fuser -v /dev/ttyACM*`.
+2. Get it onto the network: run the companion app's add flow once. Even when that fails, the device usually joins.
+3. Check it is on the network and open for pairing. A router device, such as the light or the extender, raises
+   the C5's router count. The device is listed as open for pairing (`CM=1`) with an address in the new network's
+   prefix, not your Apple network's:
+
+   ```bash
+   curl -s http://<c5 address>/node/num-of-router   # one more than before
+   avahi-browse -rpt _matterc._udp | grep '^='       # new entry with CM=1
+   ```
+
+4. Commission it through the Matter Server, within the device's pairing window (about 15 minutes):
+
+   ```bash
+   .venv/bin/python tools/matter_commission.py --ssh root@<ha address> --code <11-digit pairing code>
+   # Matter Server: fabric 2, SDK matter-server/...
+   # commissioned: node 27, available True. It now appears in HA.
+   ```
+
+   HA OS's Matter Server add-on listens only on HA's internal addresses, so the tool runs over SSH to HA: install
+   the "Terminal & SSH" or "Advanced SSH & Web Terminal" add-on with key login. Port forwarding is not needed. If
+   your Matter Server is reachable directly, use `--url ws://<address>:5580/ws` instead. Test-credential builds,
+   such as `c6-rgb-light` and `c6-thread-extender`, also need `enable_test_net_dcl` turned on in the Matter Server
+   add-on, or HA rejects them at attestation.
+
 ## 6. Check
 
 1. `curl -s http://<c5 address>/node/state` returns `leader`. Once other routers join, it may return `router`.
@@ -429,6 +462,7 @@ firmware/                 prebuilt images (full and app-only) with checksums; se
 br/version.txt            firmware version (shown at boot); bumped for each release
 tools/adopt.py            load a dataset onto the C5: start a new network, restore a saved one, or join the Apple network
 tools/ha.py               read-only HA access (Thread datasets, entity states)
+tools/matter_commission.py commission a device already on the network through HA's Matter Server (owner-run)
 tools/console.py          serial console helper with secret masking
 tools/envfile.py          .env loader and masking
 LICENSE, NOTICE           Apache-2.0 licence and third-party attributions
