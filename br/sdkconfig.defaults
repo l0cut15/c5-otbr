@@ -91,3 +91,7 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=5120
 # http server
 #
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+
+# Reproducible build: replaces build-host paths in the image with /IDF and /PROJECT prefixes and leaves
+# out the build date, so the prebuilt image in firmware/ carries nothing about the machine it was built on.
+CONFIG_APP_REPRODUCIBLE_BUILD=y
