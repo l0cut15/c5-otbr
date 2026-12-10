@@ -1,7 +1,11 @@
 # Prebuilt firmware
 
-Ready-to-flash images of `br/`, for deploying a C5 without setting up ESP-IDF. Built from commit `8a6bc80` of this
-repository with ESP-IDF v6.0.2 and esp-thread-br @ `14fee1d8`, using `br/sdkconfig.defaults*` unchanged.
+Ready-to-flash images of `br/`, for deploying a C5 without setting up ESP-IDF.
+
+**Version 1.0.0**, released as [v1.0.0](https://github.com/l0cut15/c5-otbr/releases/tag/v1.0.0). The images are
+built from the source at that tag, with ESP-IDF v6.0.2 and esp-thread-br @ `14fee1d8`, using
+`br/sdkconfig.defaults*` unchanged. The version comes from `br/version.txt`. The C5 logs it at boot
+(`App version: 1.0.0`), and `version` at the console shows it too.
 
 | File | Flash at | Use |
 | --- | --- | --- |
@@ -30,8 +34,21 @@ cp br/build/c5_otbr.bin firmware/c5-otbr-app.bin
 (cd firmware && sha256sum c5-otbr-full.bin c5-otbr-app.bin > SHA256SUMS)
 ```
 
-Commit the source change first and build from a clean tree, so the image's embedded version is the commit hash
-without `-dirty`. Update the commit named at the top of this file.
+## Making a release
+
+1. Change the firmware, then bump `br/version.txt` (for example `1.0.1`) and the version at the top of this file.
+2. Build, regenerate the images as above, and check them: no credentials, no home details, no build-host paths
+   (`strings -n 4 firmware/*.bin | grep -i /home/` finds nothing).
+3. Commit the source and the images together, so the tagged commit holds both.
+4. Tag and publish:
+
+   ```bash
+   git tag -a v1.0.1 -m "c5-otbr 1.0.1" && git push origin v1.0.1
+   gh release create v1.0.1 firmware/c5-otbr-full.bin firmware/c5-otbr-app.bin firmware/SHA256SUMS \
+       --title "c5-otbr 1.0.1" --notes "..."
+   ```
+
+The images in `firmware/` on `main` are always those of the latest release.
 
 ## Licence
 

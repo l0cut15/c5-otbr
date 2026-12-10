@@ -402,6 +402,7 @@ br/                       firmware (ESP-IDF project)
   sdkconfig.defaults*     committed configuration; no credentials
 scripts/idf.sh            clean-environment idf.py wrapper
 firmware/                 prebuilt images (full and app-only) with checksums; see firmware/README.md
+br/version.txt            firmware version (shown at boot); bumped for each release
 tools/adopt.py            load a dataset onto the C5: start a new network, restore a saved one, or join the Apple network
 tools/ha.py               read-only HA access (Thread datasets, entity states)
 tools/console.py          serial console helper with secret masking
