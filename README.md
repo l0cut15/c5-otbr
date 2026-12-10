@@ -4,10 +4,13 @@ A Thread border router on a **single ESP32-C5**. It uses the chip's own radios: 
 802.15.4 for Thread. There is no external radio and nothing is wired between boards. It is managed by Home
 Assistant over the OpenThread Border Router (OTBR) REST API, and has two deployment flows:
 
-- **Start a new network** (main flow): the C5 is the border router and leader of its own Thread network, using a
-  dataset generated on the build computer. Home Assistant uses it as its preferred network.
-- **Join an existing network** (alternative): the C5 joins an Apple Thread network (called *HomeThread* in these
+- **Its own network** (standard deployment): the C5 is the border router and leader of its own Thread network,
+  using a dataset generated on the build computer. Home Assistant uses it as its preferred network.
+- **Join an Apple Thread network** (optional): the C5 joins an existing Apple network (called *HomeThread* in these
   docs) as an extra border router. See the known issue in that section before choosing it.
+
+You can build the firmware yourself, or flash the prebuilt image in [`firmware/`](firmware/), which contains no
+credentials and no network data.
 
 Either way, the firmware itself never generates a network.
 
@@ -71,8 +74,39 @@ then commit the new `dependencies.lock` together with the change.
 - ESP32-C5-DevKitC-1 (ESP32-C5HF4, 4 MB flash), connected through its UART (CH340) USB port.
 - A 5 GHz SSID on the same IPv6-capable LAN segment as Home Assistant.
 - Home Assistant with the Thread and Matter integrations.
-- To join an Apple network instead (alternative flow): its credentials synced into HA from the iOS companion app
+- To join an Apple network instead (optional): its credentials synced into HA from the iOS companion app
   (Settings → Companion App → Troubleshooting → Sync Thread credentials).
+
+## Quick deploy with the prebuilt image
+
+Skip building: flash the image in [`firmware/`](firmware/) and carry on at step 3. You still need the repository
+for its host tools, but not its submodules or ESP-IDF, so the clone is small.
+
+You need: a Linux computer with `git` and [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`),
+and access to the serial port (see "Serial port access" below).
+
+```bash
+git clone https://github.com/l0cut15/c5-otbr.git && cd c5-otbr
+(cd firmware && sha256sum -c SHA256SUMS)
+uvx esptool@5.7.0 --chip esp32c5 --port /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0 -b 460800 \
+    write-flash 0x0 firmware/c5-otbr-full.bin
+uv python install 3.12
+uv venv -p 3.12 .venv && uv pip install -p .venv -r tools/requirements.txt
+cp .env.example .env        # fill in; see the .env table below
+```
+
+`c5-otbr-full.bin` is a complete image for a new or erased C5. It also **wipes NVS**: the Wi-Fi settings and
+any Thread dataset. To restore a C5 that was already on your network, run step 4 with `--tlv-file` and the saved
+dataset, not a new network.
+
+To update a deployed C5 and keep its settings, flash only the app:
+
+```bash
+uvx esptool@5.7.0 --chip esp32c5 --port <port> -b 460800 write-flash 0x10000 firmware/c5-otbr-app.bin
+```
+
+Then open the console for step 3 (any serial terminal at 115200 baud works, for example
+`uvx --from pyserial pyserial-miniterm <port> 115200`; exit with `Ctrl+]`).
 
 ## 1. Set up the build host (once)
 
@@ -154,7 +188,7 @@ cp .env.example .env        # fill in; .env is git-ignored and must never be com
 | `HA_URL` | no | e.g. `http://homeassistant.local:8123` |
 | `HA_TOKEN` | **yes** | Long-lived token. Create it on a dedicated HA user so it can be revoked on its own |
 | `APPLE_EXT_PANID` | no | HomeThread's extended PAN ID (`<ext-panid>`). Used by the join flow, which adopts only this network, and to keep the new-network flow from loading it |
-| `ALLOW_LIVE_DATASET` | no | Keep `0`. Set it to `1` on the command line for the one run that joins the Apple network (alternative flow) |
+| `ALLOW_LIVE_DATASET` | no | Keep `0`. Set it to `1` on the command line for the one run that joins the Apple network (optional flow) |
 | `ALLOW_NEW_NETWORK` | no | Keep `0`. Set it to `1` on the command line for the one run that loads a new network |
 | `WIFI_SSID`, `WIFI_PSK` | PSK **yes** | Used only by you at the console; never compiled in |
 | `PORT_C5_BR` | no | `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` |
@@ -201,7 +235,7 @@ reservation, using its Wi-Fi MAC `<c5 wifi mac>`.
 
 ## 4. Start the Thread network
 
-The C5 becomes the border router and **leader** of a new network. The firmware still never generates a network
+This is the standard deployment: the C5 becomes the border router and **leader** of a new network. The firmware still never generates a network
 itself: `adopt.py` generates a complete dataset on the build computer, with fresh random credentials, saves it, and
 loads it onto the C5.
 
@@ -282,13 +316,13 @@ Apple Home and HA. "Preferred" only decides where HA puts **new** devices.
 - **Channel and key changes** on this network are yours to make, as a pending dataset. HA's OTBR integration can
   change the channel.
 
-## Alternative: join an existing Apple Thread network
+## Optional: join an existing Apple Thread network
 
 The C5 joins an Apple network as an extra border router, using the dataset HA has from the iOS companion app.
 
 > **Known issue:** with the C5 and an Apple border router on the same network, devices went offline when they
 > moved from one border router to the other, and stayed unreachable from Apple Home and HA until they
-> re-registered. Joining was deployed on 2026-12-09 and then dropped for the main flow above. Use it only if you
+> re-registered. Joining was deployed on 2026-12-09 and then dropped for the standard deployment above. Use it only if you
 > can test and live with that.
 
 ### 4a. Join
@@ -367,6 +401,7 @@ br/                       firmware (ESP-IDF project)
   components/             vendored, patched esp-thread-br components (see C5_OTBR_PATCHES.md)
   sdkconfig.defaults*     committed configuration; no credentials
 scripts/idf.sh            clean-environment idf.py wrapper
+firmware/                 prebuilt images (full and app-only) with checksums; see firmware/README.md
 tools/adopt.py            load a dataset onto the C5: start a new network, restore a saved one, or join the Apple network
 tools/ha.py               read-only HA access (Thread datasets, entity states)
 tools/console.py          serial console helper with secret masking

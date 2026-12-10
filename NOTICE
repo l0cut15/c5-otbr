@@ -21,5 +21,9 @@ ESP-IDF (https://github.com/espressif/esp-idf), Apache-2.0
   including OpenThread (BSD-3-Clause), lwIP (BSD-3-Clause) and mbedTLS (Apache-2.0). Firmware images built from
   this repository contain those components; their licence texts are in the ESP-IDF source tree.
 
+Prebuilt images in firmware/ are compiled from this repository and contain the ESP-IDF components above,
+together with Espressif's binary-only Wi-Fi, PHY and coexistence libraries (esp_wifi, esp_phy and esp_coex
+components of ESP-IDF, Apache-2.0).
+
 Modified files carry a "Modified for c5-otbr" notice in their header, as required by section 4(b) of the
 Apache License 2.0. The original copyright and licence notices are retained.

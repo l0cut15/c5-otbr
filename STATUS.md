@@ -14,6 +14,7 @@ devices went offline when they moved between the Apple and C5 border routers.
 | Build | ESP-IDF v6.0.2, esp-thread-br @ `14fee1d8`; no credential or dataset in the image; `otDatasetCreateNewNetwork` not linked |
 | Never forms | Web `/form_network` returns 405; CLI `dataset init new` is refused; with NVS erased the C5 stayed idle for 10 min and enabling Thread over REST was refused |
 | Own network (2026-12-10) | Fresh flash from a clean `main` build; `tools/adopt.py --new-network` dry run, then load: saved with mode 600, read-back byte-identical, `leader` in 9 s; `_meshcop._udp` advertises `c5-otbr` with the new network name |
+| Prebuilt image (2026-12-10) | `firmware/c5-otbr-full.bin` flashed at 0x0 with `uvx esptool`: boots, `ot wifi connect` works, `adopt.py --tlv-file` restored the network (byte-identical, `leader` in 9 s). `c5-otbr-app.bin` at 0x10000 kept Wi-Fi and the dataset (`leader` in 12 s). Images scanned: no credentials, network data or build-host paths |
 | Joining the Apple network (2026-12-09) | `tools/adopt.py` read-back is byte-identical to Home Assistant's dataset; `child` in 3 s, `router` in 40 s |
 | Discovery | `_meshcop._udp` shows `c5-otbr` next to the Apple border router with the same extended PAN ID |
 | Home Assistant | The OTBR integration lists the C5 under the Apple network, not as a separate network |
@@ -45,7 +46,7 @@ router's own Wi-Fi traffic is a few kbit/s, so this matters only if the C5 is gi
   full C5 support.
 - **5 GHz-only Wi-Fi, power save off:** keeps Wi-Fi off the 2.4 GHz band and keeps multicast (RA, mDNS) reliable.
 - **4 MB flash layout** (ESP32-C5HF4): esp-thread-br's 4 MB partition table without the RCP firmware partition.
-- **New-network flow (2026-12-10), now the main flow:** `tools/adopt.py --new-network` generates a complete dataset on the build
+- **New-network flow (2026-12-10), now the standard deployment:** `tools/adopt.py --new-network` generates a complete dataset on the build
   host so the C5 can lead its own network; the firmware is unchanged and still never generates one. Tested against a
   simulated border router (generation, guards, save file, byte-identical read-back) and with a read-only dry run
   against the deployed C5, which correctly refused to leave the Apple network without `--replace`.

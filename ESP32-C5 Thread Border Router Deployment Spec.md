@@ -7,8 +7,8 @@ Dec 9, 2026
 > owner therefore made the **new-network flow the main deployment**: the C5 is the border router and leader of its
 > own network (a dataset generated on the build host), Home Assistant's preferred network. The Apple network
 > carries on separately with the Apple TV as its border router; devices on it are unaffected. Joining the Apple
-> network remains documented as an alternative. Where the sections below describe the C5 as a member of the Apple
-> network, they describe that alternative.
+> network remains documented as an option. Where the sections below describe the C5 as a member of the Apple
+> network, they describe that option.
 
 > **Revised 2026-12-09: simplified.** The owner removed the acceptance-test suite, the bench lab network and
 > the automated test loop. There is **one Thread network, HomeThread** (the Apple network). The C5 is built,
@@ -182,7 +182,7 @@ Enforcement in the firmware:
 
 The console path is equivalent and used when REST is unreachable: `dataset set active <hex>`, `ifconfig up`, `thread start`.
 
-### Alternative flow: a new network
+### Own network (standard deployment)
 
 > **Added 2026-12-10 (owner); main deployment since 2026-12-10.** The C5 is the border router and leader of its
 > own, separate network.
@@ -286,7 +286,7 @@ After a build, check the generated `br/sdkconfig` contains each key above, since
 
 1. Flash the BR.
 2. Over the serial console, run `ot wifi connect -s <ssid> -p <psk>` and check `ot wifi state` shows `connected` (the log shows a 5 GHz channel).
-3. Own network (main): `tools/adopt.py --new-network NAME --channel N --save-tlv FILE --br http://<c5 address> --dry-run`, then with the owner's go-ahead the same with `ALLOW_NEW_NETWORK=1`. Joining the Apple network (alternative): `tools/adopt.py --source ha --dry-run`, then `ALLOW_LIVE_DATASET=1 tools/adopt.py --source ha --br http://<c5 address>`.
+3. Own network (standard): `tools/adopt.py --new-network NAME --channel N --save-tlv FILE --br http://<c5 address> --dry-run`, then with the owner's go-ahead the same with `ALLOW_NEW_NETWORK=1`. Joining the Apple network (optional): `tools/adopt.py --source ha --dry-run`, then `ALLOW_LIVE_DATASET=1 tools/adopt.py --source ha --br http://<c5 address>`.
 4. Add the OTBR integration in HA (or reload an existing entry). For the own network, mark it preferred.
 5. Work through the deployment checklist.
 
@@ -301,7 +301,7 @@ The C6 routers (repo `c6-thread-extender`) are built on esp-matter `release/v1.6
 
 ## Deployment checklist
 
-Checked by hand. There is no automated test suite. For the main flow (own network), steps 2-4 read: `leader`
+Checked by hand. There is no automated test suite. For the standard deployment (own network), steps 2-4 read: `leader`
 with the new network's extended PAN ID; `c5-otbr` advertised with the new network name; HA lists the C5 under the
 new network, marked preferred; a device added from HA joins it. The steps below are for joining HomeThread.
 
